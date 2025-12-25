@@ -4,12 +4,12 @@ import os
 import threading
 import time
 
-region_easy = (670, 293, 220, 220) # easy
+region_easy = (780, 400, 390, 390) # easy 12x12
 region_medium = (670, 293, 390, 390) # medium
 region_hard = (670, 293, 730, 390) # hard
-# cada celula tem 24x24 pixels
-ROW_EASY = 9
-COL_EASY = 9
+
+ROW_EASY = 12
+COL_EASY = 12
 
 ROW_MEDIUM = 16
 COL_MEDIUM = 16
@@ -17,16 +17,16 @@ COL_MEDIUM = 16
 ROW_HARD = 16
 COL_HARD = 30
 
-cell_1 = 124, 199, 255
-cell_2 = 102, 194, 102
-cell_3 = 255, 119, 136
-cell_4 = 238, 136, 255
-cell_5 = 221, 170, 34
-cell_6 = 102, 204, 204
-cell_unopened = 76, 84, 92
-cell_opened = 56, 64, 72
-flag = 216, 224, 232
-bomb = 0, 0, 0
+cell_1 = 0, 0, 255
+cell_2 = 0, 128, 0
+cell_3 = 255, 0, 0
+cell_4 = 0, 0, 128
+cell_5 = 128, 0, 0
+cell_6 = 128, 0, 128
+cell_unopened = 174, 189, 223
+cell_unopened2 = 130, 189, 223
+cell_opened = 192, 192, 192
+flag = 0, 0, 0
 
 def clear():
     os.system('cls' if os.name == 'nt' else 'clear')
@@ -37,16 +37,28 @@ def printGrid(grid, row, col):
             print(f"{grid[i][k]} ", end='')
         print()
 
-def movemouse(x, y):
-    for _ in range(16):
-        for _ in range(16):
-            pyautogui.moveTo(x, y)
-            x += 24
-        x = 682
-        y += 24
+def checkPrint(ROW, COL,region_grid):
+    screen = pyautogui.screenshot(region=region_grid)
+    x, y = 23, 26
+    for i in range(ROW):
+        for j in range(COL):
+            pixel = screen.getpixel((x, y))
+            if (pixel == cell_1): 
+                print('1')
+            elif (pixel == cell_2):
+                print('2')
+            elif (pixel == cell_3):
+                print('3')
+            elif (pixel == cell_4):
+                print('4')
+            else:
+                print('E')
+            x += 32
+        x = 23
+        y += 32
 
 def checkCellContent(row, col, region_grid):
-    x, y = 16, 20
+    x, y = 23, 26
     screen = pyautogui.screenshot(region=region_grid)
     grid = []
     for _ in range(row):
@@ -71,12 +83,14 @@ def checkCellContent(row, col, region_grid):
                 row_level.append('0')
             elif pixel == cell_unopened: 
                 row_level.append('-')
+            elif pixel == cell_unopened2: 
+                row_level.append('-')
             else: 
                 row_level.append('E')
-            x += 24
+            x += 32
         grid.append(row_level)
-        x = 16
-        y += 24
+        x = 23
+        y += 32
     return grid
 
 def getNeighbors(r, c, grid, ROWS, COLS):
@@ -115,23 +129,6 @@ def lookForBombs(grid, row, col):
                     for nx, ny, value in neighbors:
                         if (value == '-'):
                             flagCell(nx, ny)
-                            changed = True
-    return changed
-
-def clearCells(grid, row, col):
-    changed = False
-    for x in range(row):
-        for y in range(col):
-            if grid[x][y].isdigit() and grid[x][y] != '0':
-                flag_count = 0
-                neighbors = getNeighbors(x, y, grid, row, col)
-                for _, _, value in neighbors:
-                    if value == 'F':
-                        flag_count += 1
-                if flag_count == int(grid[x][y]):
-                    for nx, ny, value in neighbors:
-                        if value == '-':
-                            clickCell(nx, ny)
                             changed = True
     return changed
 
@@ -190,36 +187,50 @@ def rule3_subset_inference(grid, ROWS, COLS):
                             changed = True
     return changed
 
-
-
+def clearCells(grid, row, col):
+    changed = False
+    for x in range(row):
+        for y in range(col):
+            if grid[x][y].isdigit() and grid[x][y] != '0':
+                flag_count = 0
+                neighbors = getNeighbors(x, y, grid, row, col)
+                for _, _, value in neighbors:
+                    if value == 'F':
+                        flag_count += 1
+                if flag_count == int(grid[x][y]):
+                    for nx, ny, value in neighbors:
+                        if value == '-':
+                            clickCell(nx, ny)
+                            grid = checkCellContent(row, col, REGION_USED)
+                            return grid
+    grid = checkCellContent(row, col, REGION_USED)
+    return grid
 
 def clickCell(x, y):
     grid_x, grid_y = gridToScreen(x, y)
     pyautogui.click(grid_x, grid_y, button="left")
-    time.sleep(0.05)
+    time.sleep(0.01) 
 
 def flagCell(x, y):
     grid_x, grid_y = gridToScreen(x, y)
-    if (pyautogui.pixelMatchesColor(grid_x, grid_y, cell_unopened)):
-        pyautogui.click(grid_x, grid_y, button="right")
-        time.sleep(0.05)
+    if (pyautogui.pixelMatchesColor(grid_x, grid_y, cell_unopened) == True or pyautogui.pixelMatchesColor(grid_x, grid_y, cell_unopened2) == True):
+        pyautogui.moveTo(grid_x, grid_y)
+        pyautogui.click(button="right")
+        time.sleep(0.01)
 
 def gridToScreen(row, col):
-    x = 680 + (col * 24)
-    y = 315 + (row * 24)
+    x = 800 + (col * 32)
+    y = 420 + (row * 32)
+    x -= 5  # Adjust for pixel offset
+    y += 7
     return x, y
-
-def takeScreenshot(region_grid):
-    screenshot = pyautogui.screenshot(region=region_grid)
-    return screenshot
     
 def winOrLose():
-    if pyautogui.pixelMatchesColor(776, 259, (47, 48, 10)):
+    if pyautogui.pixelMatchesColor(964, 315, (3, 3, 3)):
         return 1 #win
-    if pyautogui.pixelMatchesColor(776, 265, (0, 0, 0)):
+    elif pyautogui.pixelMatchesColor(1048, 329, (249, 0, 10)):
         return 0 #lose 
     return -1 #keep going
-
 
 kill_switch_triggered = False
 
@@ -232,34 +243,39 @@ def kill_switch_listener():
 def isStuck():
     return 1
 
-x, y = 685, 322 #starting point
-gameStatus = -1
+x, y = 800, 450 #starting point
 
 listener_thread = threading.Thread(target=kill_switch_listener, daemon=True)
 listener_thread.start()
 
-ROW_USED = ROW_MEDIUM
-COL_USED = COL_MEDIUM
-REGION_USED = region_medium
+ROW_USED = ROW_EASY
+COL_USED = COL_EASY
+REGION_USED = region_easy
+
+TOGGLE_KEY = '-'
 
 def main_loop():
     while True:
         if kill_switch_triggered:
             break
+        if (winOrLose() != -1):
+            break
         if (keyboard.is_pressed('-')):
             while True:
                 if kill_switch_triggered:
+                    break
+                if (winOrLose() != -1):
                     break   
-                # gameStatus = winOrLose()
-                # if (gameStatus != -1):
-                #     break
-                
                 # executa regra 1 e 2 ate nao haver mais mudancas
                 while True:
                     grid = checkCellContent(ROW_USED, COL_USED, REGION_USED)
-                    time.sleep(0.1)
+                    time.sleep(0.01)
                     changed_1 = lookForBombs(grid, ROW_USED, COL_USED)
                     changed_2 = clearCells(grid, ROW_USED, COL_USED)
+                    if (winOrLose() != -1):
+                        break
+                    if kill_switch_triggered:
+                        break
                     if not changed_1 and not changed_2:
                         break
 
@@ -267,12 +283,13 @@ def main_loop():
                 grid = checkCellContent(ROW_USED, COL_USED, REGION_USED)
                 changed_3 = rule3_subset_inference(grid, ROW_USED, COL_USED)
                 if changed_3:
-                    time.sleep(0.08)
+                    time.sleep(0.01)
                     continue
-        if (gameStatus == 1):
-            print("You win!")
-            break
-        elif (gameStatus == 0):
-            main_loop()
 
 main_loop()
+if (winOrLose() == 1):
+    print("You Win!")
+elif (winOrLose() == 0):
+    print("You Lose!")
+elif(kill_switch_triggered):
+    print("Bot Stopped by User.")
